@@ -76,6 +76,7 @@ class _MapTilesView(HomeAssistantView):
     """Serve one class of map asset, from the cache or from upstream."""
 
     requires_auth = False
+    cors_allowed = True
 
     content_type: str
     ttl: int
