@@ -1,6 +1,6 @@
 """Test SMHI component setup process."""
 
-from pysmhi import SMHIFirePointForecast, SMHIPointForecast
+from pysmhi import SmhiFireForecastException, SMHIFirePointForecast, SMHIPointForecast
 
 from homeassistant.components.smhi.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
@@ -79,3 +79,34 @@ async def test_migrate_from_future_version(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_load_entry_when_fire_forecast_fails(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    mock_client: SMHIPointForecast,
+    mock_fire_client: SMHIFirePointForecast,
+) -> None:
+    """Test that an initial fire forecast failure does not block setup."""
+    mock_fire_client.async_get_daily_forecast.side_effect = SmhiFireForecastException()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=TEST_CONFIG,
+        unique_id="59.32624-17.84197",
+        version=3,
+        title="Test",
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(ENTITY_ID)
+    fire_risk_entity_id = entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, "59.32624, 17.84197-fire-risk"
+    )
+    assert fire_risk_entity_id
+    fire_risk_state = hass.states.get(fire_risk_entity_id)
+    assert fire_risk_state
+    assert fire_risk_state.state == STATE_UNAVAILABLE

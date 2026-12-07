@@ -8,6 +8,7 @@ from pysmhi import SMHIFireForecast, SmhiFireForecastException, SMHIFirePointFor
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
+from homeassistant.components.smhi.const import DOMAIN
 from homeassistant.components.smhi.sensor import (
     get_percentage_values,
     get_precipitation_category,
@@ -60,6 +61,33 @@ async def test_fire_sensor_coordinator_update(
     assert new_state
     assert new_state.state != state.state
     assert new_state.state == "0.2"
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_fire_risk_forecast(
+    hass: HomeAssistant,
+    entity_registry: EntityRegistry,
+    load_int: MockConfigEntry,
+) -> None:
+    """Test the fire risk sensor's location, current metrics and forecasts."""
+    entity_id = entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, "59.32624, 17.84197-fire-risk"
+    )
+    assert entity_id
+
+    state = hass.states.get(entity_id)
+    assert state
+    assert state.state == "low"
+    assert state.attributes["latitude"] == 59.32624
+    assert state.attributes["longitude"] == 17.84197
+    assert state.attributes["fire_weather_index"] == 6.6
+    assert state.attributes["initial_spread_index"] == 2.6
+    assert state.attributes["grassfire"] is None
+    assert state.attributes["forestdry"] == "moderate_wet"
+    assert state.attributes["forecast"][0]["fire_weather_index"] == 0.2
+    assert state.attributes["forecast"][0]["risk"] == "very_low"
+    assert state.attributes["hourly_forecast"][0]["fire_weather_index"] == 6.6
+    assert state.attributes["hourly_forecast"][0]["risk"] == "low"
 
 
 def test_get_percentage_values_out_of_range() -> None:
